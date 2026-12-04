@@ -1,4 +1,4 @@
-name: Build Resonanz D-274 VST3
+name: Build Resonanz Piano (VST3 + Standalone)
 
 on:
   push:
@@ -24,7 +24,7 @@ jobs:
           ./resonanz_physics_tests
 
   build-vst3:
-    name: Build VST3 (${{ matrix.os }})
+    name: Build VST3 + Standalone (${{ matrix.os }})
     needs: test-dsp
     runs-on: ${{ matrix.os }}
     strategy:
@@ -32,11 +32,11 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            artifact_name: Resonanz-D274-VST3-Windows
+            artifact_name: Resonanz-Piano-Windows
           - os: macos-latest
-            artifact_name: Resonanz-D274-VST3-macOS
+            artifact_name: Resonanz-Piano-macOS
           - os: ubuntu-latest
-            artifact_name: Resonanz-D274-VST3-Linux
+            artifact_name: Resonanz-Piano-Linux
 
     steps:
       - name: Checkout repository
@@ -75,9 +75,11 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          cp -R build/ResonanzD274_artefacts/Release/VST3/* dist/
-          if [ -d "build/ResonanzD274_artefacts/Release/AU" ]; then
-            cp -R build/ResonanzD274_artefacts/Release/AU/* dist/
+          mkdir -p dist/VST3 dist/Standalone
+          cp -R build/ResonanzPiano_artefacts/Release/VST3/* dist/VST3/
+          cp -R build/ResonanzPiano_artefacts/Release/Standalone/* dist/Standalone/
+          if [ -d "build/ResonanzPiano_artefacts/Release/AU" ]; then
+            mkdir -p dist/AU && cp -R build/ResonanzPiano_artefacts/Release/AU/* dist/AU/
           fi
           cd dist
           zip -r "../${{ matrix.artifact_name }}.zip" .
@@ -86,11 +88,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item -Recurse -Force "build/ResonanzD274_artefacts/Release/VST3/*" dist/
+          New-Item -ItemType Directory -Force -Path dist/VST3, dist/Standalone | Out-Null
+          Copy-Item -Recurse -Force "build/ResonanzPiano_artefacts/Release/VST3/*" dist/VST3/
+          Copy-Item -Recurse -Force "build/ResonanzPiano_artefacts/Release/Standalone/*" dist/Standalone/
           Compress-Archive -Path "dist/*" -DestinationPath "${{ matrix.artifact_name }}.zip"
 
-      - name: Upload VST3 Artifact
+      - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact_name }}
