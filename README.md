@@ -1,4 +1,6 @@
-# Resonanz D-274 v2.0 — VST3 Nativo (C++20 / JUCE)
+# Resonanz Piano v2.0 — VST3 + Standalone (C++20 / JUCE)
+
+Cada build gera o plugin **VST3** e o aplicativo **Standalone** (abre sozinho, sem DAW; escolha entrada MIDI e saída de áudio em *Options → Audio/MIDI Settings*).
 
 Instrumento virtual de piano de cauda sintetizado por modelagem física em tempo real, agora com recursos inspirados no Pianoteq 9.
 
@@ -31,11 +33,11 @@ Instrumento virtual de piano de cauda sintetizado por modelagem física em tempo
 ## Compilação automática no GitHub (sem instalar nada)
 
 1. Conecte este projeto ao GitHub (ou faça push para um repositório no GitHub).
-2. Abra a aba **Actions** no GitHub e execute ou acompanhe o workflow **Build Resonanz D-274 VST3**.
+2. Abra a aba **Actions** no GitHub e execute ou acompanhe o workflow **Build Resonanz Piano (VST3 + Standalone)**.
 3. Ao terminar, baixe o arquivo `.zip` correspondente ao seu sistema em **Artifacts**:
-   - `Resonanz-D274-VST3-Windows.zip` (`.vst3`)
-   - `Resonanz-D274-VST3-macOS.zip` (`.vst3` + `.component` AU)
-   - `Resonanz-D274-VST3-Linux.zip` (`.vst3`)
+   - `Resonanz-Piano-Windows.zip` (`VST3/.vst3` + `Standalone/.exe`)
+   - `Resonanz-Piano-macOS.zip` (`VST3/.vst3` + `AU/.component` + `Standalone/.app`)
+   - `Resonanz-Piano-Linux.zip` (`VST3/.vst3` + `Standalone/` executável)
 4. Para publicar uma **Release** automática com os binários prontos, crie uma tag `v1.0.0` e envie ao GitHub.
 
 ## Onde instalar o arquivo `.vst3` na sua DAW
@@ -53,3 +55,5 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 ```
+## Imagem do instrumento (palco)
+O centro da interface mostra uma foto do instrumento selecionado (Piano, Rhodes, Synth/Pad, Cravo, Celesta/Vibrafone), com transicao suave. As imagens ficam em `Assets/` e sao embutidas no plugin via `juce_add_binary_data`.

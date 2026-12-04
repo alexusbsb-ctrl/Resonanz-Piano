@@ -55,6 +55,10 @@ class ResonanzAudioProcessorEditor : public juce::AudioProcessorEditor, private 
   std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> instrumentAttachment;
   std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> temperamentAttachment;
   std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> rootAttachment;
+  juce::Image stageImage;
+  juce::String stageCaption;
+  int currentInstrument = -1;
+  float stageFade = 0.0f;
   float meterLevel = 0.0f;
   float sustainLevel = 0.0f;
 

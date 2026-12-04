@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(ResonanzD274 VERSION 2.0.0 LANGUAGES C CXX)
+project(ResonanzPiano VERSION 2.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -30,7 +30,7 @@ if(APPLE)
   list(APPEND RESONANZ_FORMATS AU)
 endif()
 
-juce_add_plugin(ResonanzD274
+juce_add_plugin(ResonanzPiano
   COMPANY_NAME "Resonanz Audio"
   IS_SYNTH TRUE
   NEEDS_MIDI_INPUT TRUE
@@ -41,19 +41,28 @@ juce_add_plugin(ResonanzD274
   PLUGIN_MANUFACTURER_CODE Rsnz
   PLUGIN_CODE Rd27
   FORMATS ${RESONANZ_FORMATS}
-  PRODUCT_NAME "Resonanz D-274"
+  PRODUCT_NAME "Resonanz Piano"
   VST3_CATEGORIES Instrument Piano
 )
 
-target_sources(ResonanzD274
+target_sources(ResonanzPiano
   PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
 )
 
-target_include_directories(ResonanzD274 PRIVATE Source)
+juce_add_binary_data(ResonanzAssets
+  SOURCES
+    Assets/stage_grand_piano.jpg
+    Assets/stage_electric_piano.jpg
+    Assets/stage_synth.jpg
+    Assets/stage_harpsichord.jpg
+    Assets/stage_mallets.jpg
+)
 
-target_compile_definitions(ResonanzD274
+target_include_directories(ResonanzPiano PRIVATE Source)
+
+target_compile_definitions(ResonanzPiano
   PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
@@ -61,8 +70,9 @@ target_compile_definitions(ResonanzD274
     JUCE_DISPLAY_SPLASH_SCREEN=0
 )
 
-target_link_libraries(ResonanzD274
+target_link_libraries(ResonanzPiano
   PRIVATE
+    ResonanzAssets
     juce::juce_audio_utils
     juce::juce_audio_processors
     juce::juce_gui_extra
