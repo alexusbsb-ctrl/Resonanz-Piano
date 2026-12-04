@@ -24,39 +24,15 @@ jobs:
           ./resonanz_physics_tests
 
   build-vst3:
-    name: Build VST3 + Standalone (${{ matrix.os }})
+    name: Build VST3 + Standalone (Windows)
     needs: test-dsp
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            artifact_name: Resonanz-Piano-Windows
-          - os: macos-latest
-            artifact_name: Resonanz-Piano-macOS
-          - os: ubuntu-latest
-            artifact_name: Resonanz-Piano-Linux
+    runs-on: windows-latest
+    env:
+      ARTIFACT_NAME: Resonanz-Piano-Windows
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Install Linux JUCE dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libasound2-dev \
-            libfreetype6-dev \
-            libfontconfig1-dev \
-            libx11-dev \
-            libxrandr-dev \
-            libxinerama-dev \
-            libxcursor-dev \
-            libxcomposite-dev \
-            mesa-common-dev \
-            ninja-build
 
       - name: Configure CMake
         run: |
@@ -70,38 +46,23 @@ jobs:
         run: |
           ctest --test-dir build -C Release --output-on-failure
 
-      - name: Package artifacts (Linux / macOS)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          mkdir -p dist
-          mkdir -p dist/VST3 dist/Standalone
-          cp -R build/ResonanzPiano_artefacts/Release/VST3/* dist/VST3/
-          cp -R build/ResonanzPiano_artefacts/Release/Standalone/* dist/Standalone/
-          if [ -d "build/ResonanzPiano_artefacts/Release/AU" ]; then
-            mkdir -p dist/AU && cp -R build/ResonanzPiano_artefacts/Release/AU/* dist/AU/
-          fi
-          cd dist
-          zip -r "../${{ matrix.artifact_name }}.zip" .
-
       - name: Package artifacts (Windows)
-        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/VST3, dist/Standalone | Out-Null
           Copy-Item -Recurse -Force "build/ResonanzPiano_artefacts/Release/VST3/*" dist/VST3/
           Copy-Item -Recurse -Force "build/ResonanzPiano_artefacts/Release/Standalone/*" dist/Standalone/
-          Compress-Archive -Path "dist/*" -DestinationPath "${{ matrix.artifact_name }}.zip"
+          Compress-Archive -Path "dist/*" -DestinationPath "${{ env.ARTIFACT_NAME }}.zip"
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact_name }}
-          path: ${{ matrix.artifact_name }}.zip
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ${{ env.ARTIFACT_NAME }}.zip
           if-no-files-found: error
 
       - name: Attach to GitHub Release (on v* tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ matrix.artifact_name }}.zip
+          files: ${{ env.ARTIFACT_NAME }}.zip
