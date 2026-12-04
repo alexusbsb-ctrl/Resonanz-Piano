@@ -47,6 +47,21 @@ class StereoBiquad {
     a2 = (1.0 - alpha) / a0;
   }
 
+  void setHighShelf(double sampleRate, double freqHz, double gainDb) {
+    const double clampedFreq = std::min(sampleRate * 0.45, std::max(200.0, freqHz));
+    const double A = std::pow(10.0, gainDb / 40.0);
+    const double w0 = 2.0 * kPi * clampedFreq / sampleRate;
+    const double cosW = std::cos(w0);
+    const double alpha = std::sin(w0) / 2.0 * std::sqrt(2.0);  // shelf slope S = 1
+    const double sqA = 2.0 * std::sqrt(A) * alpha;
+    const double a0 = (A + 1.0) - (A - 1.0) * cosW + sqA;
+    b0 = (A * ((A + 1.0) + (A - 1.0) * cosW + sqA)) / a0;
+    b1 = (-2.0 * A * ((A - 1.0) + (A + 1.0) * cosW)) / a0;
+    b2 = (A * ((A + 1.0) + (A - 1.0) * cosW - sqA)) / a0;
+    a1 = (2.0 * ((A - 1.0) - (A + 1.0) * cosW)) / a0;
+    a2 = ((A + 1.0) - (A - 1.0) * cosW - sqA) / a0;
+  }
+
   void process(double& left, double& right) {
     const double outL = b0 * left + z1L;
     z1L = b1 * left - a1 * outL + z2L;
@@ -202,6 +217,9 @@ class PianoSynthEngine {
     for (auto& f : bodyFilters) f.reset();
     lidFilter.reset();
     micFilter.reset();
+    toneFilter.reset();
+    limEnv = 0.0;
+    keyMap.fill(-1);
     for (auto& v : voices) v.active = false;
     allNotesOff();
     pedalEnv = 0.0;
@@ -217,7 +235,11 @@ class PianoSynthEngine {
   const PianoParams& getParams() const { return params; }
 
   void noteOn(int midi, double velocity) {
-    const int n = clampMidiNote(midi);
+    // Transpose: remember which string each physical key started so noteOff
+    // releases the right one even if transpose changes while the key is held.
+    const int key = std::min(127, std::max(0, midi));
+    const int n = clampMidiNote(key + params.transpose);
+    keyMap[static_cast<size_t>(key)] = n;
     const double vel = clampVelocity(velocity);
     const PartialBank partials = computeVoicePartials(n, vel, params, unaCorda, sampleRate * 0.5);
 
@@ -249,17 +271,28 @@ class PianoSynthEngine {
       }
     }
 
+    // Voice allocation limited to the user polyphony setting
+    const int poly = params.polyphony;
+    for (int i = poly; i < kMaxVoices; ++i) {
+      auto& v = voices[static_cast<size_t>(i)];
+      if (v.active) v.fastKill = true;  // fade voices above a lowered limit
+    }
     Voice* slot = nullptr;
-    for (auto& v : voices) {
+    for (int i = 0; i < poly; ++i) {
+      auto& v = voices[static_cast<size_t>(i)];
       if (!v.active) { slot = &v; break; }
     }
     if (!slot) {  // steal quietest released voice, else the oldest
-      for (auto& v : voices) {
+      for (int i = 0; i < poly; ++i) {
+        auto& v = voices[static_cast<size_t>(i)];
         if (v.dampAmount > 0.5 && (!slot || v.lastPeak < slot->lastPeak)) slot = &v;
       }
       if (!slot) {
         slot = &voices[0];
-        for (auto& v : voices) if (v.sampleAge > slot->sampleAge) slot = &v;
+        for (int i = 0; i < poly; ++i) {
+          auto& v = voices[static_cast<size_t>(i)];
+          if (v.sampleAge > slot->sampleAge) slot = &v;
+        }
       }
     }
 
@@ -313,7 +346,9 @@ class PianoSynthEngine {
   }
 
   void noteOff(int midi) {
-    const int n = clampMidiNote(midi);
+    const int key = std::min(127, std::max(0, midi));
+    const int n = keyMap[static_cast<size_t>(key)] >= 0 ? keyMap[static_cast<size_t>(key)] : clampMidiNote(key + params.transpose);
+    keyMap[static_cast<size_t>(key)] = -1;
     for (auto& v : voices) {
       if (v.active && v.midi == n && v.keyDown) {
         v.keyDown = false;
@@ -370,6 +405,12 @@ class PianoSynthEngine {
     for (auto& v : voices) {
       if (v.active) { v.keyDown = false; refreshDamping(v); }
     }
+  }
+
+  int countVoicesOnNote(int midi) const {
+    int count = 0;
+    for (const auto& v : voices) if (v.active && !v.fastKill && v.midi == midi) ++count;
+    return count;
   }
 
   int getActiveVoiceCount() const {
@@ -455,6 +496,7 @@ class PianoSynthEngine {
       for (auto& f : bodyFilters) f.process(sumL, sumR);
       lidFilter.process(sumL, sumR);
       micFilter.process(sumL, sumR);
+      toneFilter.process(sumL, sumR);
 
       double erL = 0.0, erR = 0.0;
       early.process(sumL, sumR, erL, erR);
@@ -468,8 +510,20 @@ class PianoSynthEngine {
       const double yL = mixL - dcInL + dcCoef * dcL; dcInL = mixL; dcL = yL;
       const double yR = mixR - dcInR + dcCoef * dcR; dcInR = mixR; dcR = yR;
 
-      const float fL = static_cast<float>(std::tanh(yL * masterGain));
-      const float fR = static_cast<float>(std::tanh(yR * masterGain));
+      double oL = yL * masterGain, oR = yR * masterGain;
+      if (params.limiter) {
+        // Brickwall peak limiter: instant attack, smooth release, -1 dBFS ceiling
+        const double pk = std::max(std::abs(oL), std::abs(oR));
+        limEnv = pk > limEnv ? pk : limEnv * limRelease + pk * (1.0 - limRelease);
+        const double g = limEnv > kLimCeiling ? kLimCeiling / limEnv : 1.0;
+        oL = clampValue(oL * g, -kLimCeiling, kLimCeiling);
+        oR = clampValue(oR * g, -kLimCeiling, kLimCeiling);
+      } else {
+        oL = std::tanh(oL);
+        oR = std::tanh(oR);
+      }
+      const float fL = static_cast<float>(oL);
+      const float fR = static_cast<float>(oR);
       peak = std::max(peak, std::max(std::abs(fL), std::abs(fR)));
       if (outR) {
         outL[i] = fL;
@@ -556,6 +610,8 @@ class PianoSynthEngine {
     lidFilter.setLowpass(sampleRate, lidCutoff, 0.65);
     // Air absorption: distant microphones lose top end
     micFilter.setLowpass(sampleRate, 19000.0 - 11000.0 * params.micDistance, 0.6);
+    toneFilter.setHighShelf(sampleRate, 2500.0, params.brilliance);
+    limRelease = std::exp(-1.0 / (0.15 * sampleRate));
     reverb.setRoom(params.roomSize);
   }
 
@@ -565,6 +621,10 @@ class PianoSynthEngine {
   std::array<StereoBiquad, 7> bodyFilters{};
   StereoBiquad lidFilter{};
   StereoBiquad micFilter{};
+  StereoBiquad toneFilter{};
+  static constexpr double kLimCeiling = 0.891;  // -1 dBFS
+  double limEnv = 0.0, limRelease = 0.9999;
+  std::array<int, 128> keyMap = [] { std::array<int, 128> a{}; a.fill(-1); return a; }();
   ConcertHallReverb reverb{};
   EarlyReflections early{};
   double sustainLevel = 0.0;

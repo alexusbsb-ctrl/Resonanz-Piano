@@ -45,6 +45,11 @@ struct PianoParams {
   double micDistance = 0.35;         // 0.0 close - 1.0 far (listening position)
   double roomSize = 0.60;            // 0.0 - 1.0
   double pitchBendRange = 2.0;       // 0 - 12 semitones
+  // --- v3.0 (pro features: Pianoteq / Keyscape / Kontakt style) ---
+  int transpose = 0;                 // -12 - +12 semitones (keyboard transpose)
+  int polyphony = 64;                // 16 - 64 voices (CPU-friendly voice limit)
+  double brilliance = 0.0;           // -12 - +12 dB high-shelf tone control
+  int limiter = 1;                   // 1 = output peak limiter on, 0 = soft clip only
 };
 
 enum InstrumentModel : int {
@@ -262,6 +267,10 @@ inline PianoParams clampPianoParams(const PianoParams& p) {
   out.micDistance = clampValue(p.micDistance, 0.0, 1.0);
   out.roomSize = clampValue(p.roomSize, 0.0, 1.0);
   out.pitchBendRange = clampValue(p.pitchBendRange, 0.0, 12.0);
+  out.transpose = std::min(12, std::max(-12, p.transpose));
+  out.polyphony = std::min(kMaxVoices, std::max(16, p.polyphony));
+  out.brilliance = clampValue(p.brilliance, -12.0, 12.0);
+  out.limiter = p.limiter != 0 ? 1 : 0;
   return out;
 }
 

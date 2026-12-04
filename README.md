@@ -30,21 +30,24 @@ Instrumento virtual de piano de cauda sintetizado por modelagem física em tempo
 - Filtro pente do ponto de ataque (\(\alpha = x_h/L\)), batimento de uníssono, 20 teclas agudas sem abafador (MIDI 89+)
 - Pedais MIDI: Sustain (CC64, contínuo), Sostenuto (CC66), Una Corda (CC67)
 
+## Novidades v3.0 (recursos de softwares profissionais)
+
+- **Transpor** (−12 a +12 semitons), como no Kontakt e Pianoteq
+- **Vozes / Polifonia** ajustável (16, 32, 48 ou 64) para poupar CPU em notebooks, como no Pianoteq
+- **Brilho**: equalizador de agudos (−12 a +12 dB), como o controle de tom do Keyscape
+- **Limitador** de saída a −1 dBFS, que evita distorção em acordes fortes, como no Pianoteq
+
 ## Compilação automática no GitHub (sem instalar nada)
 
 1. Conecte este projeto ao GitHub (ou faça push para um repositório no GitHub).
 2. Abra a aba **Actions** no GitHub e execute ou acompanhe o workflow **Build Resonanz Piano (VST3 + Standalone)**.
-3. Ao terminar, baixe o arquivo `.zip` correspondente ao seu sistema em **Artifacts**:
+3. Ao terminar, baixe o arquivo `.zip` do Windows em **Artifacts**:
    - `Resonanz-Piano-Windows.zip` (`VST3/.vst3` + `Standalone/.exe`)
-   - `Resonanz-Piano-macOS.zip` (`VST3/.vst3` + `AU/.component` + `Standalone/.app`)
-   - `Resonanz-Piano-Linux.zip` (`VST3/.vst3` + `Standalone/` executável)
 4. Para publicar uma **Release** automática com os binários prontos, crie uma tag `v1.0.0` e envie ao GitHub.
 
 ## Onde instalar o arquivo `.vst3` na sua DAW
 
 - **Windows:** `C:\Program Files\Common Files\VST3\`
-- **macOS:** `/Library/Audio/Plug-Ins/VST3/` (e `/Library/Audio/Plug-Ins/Components/` para AU)
-- **Linux:** `~/.vst3/`
 
 ## Compilação local (opcional)
 

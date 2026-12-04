@@ -55,6 +55,18 @@ class ResonanzAudioProcessorEditor : public juce::AudioProcessorEditor, private 
   std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> instrumentAttachment;
   std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> temperamentAttachment;
   std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> rootAttachment;
+  // v3.0 pro features
+  juce::ComboBox transposeBox;
+  juce::ComboBox polyphonyBox;
+  juce::Label transposeLabel;
+  juce::Label polyphonyLabel;
+  juce::Label brillianceLabel;
+  juce::Slider brillianceSlider;
+  juce::ToggleButton limiterBtn{"Limitador"};
+  std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> transposeAttachment;
+  std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> polyphonyAttachment;
+  std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> brillianceAttachment;
+  std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> limiterAttachment;
   juce::Image stageImage;
   juce::String stageCaption;
   int currentInstrument = -1;

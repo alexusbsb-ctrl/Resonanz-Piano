@@ -25,10 +25,8 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(JUCE)
 
+# Windows-only build: VST3 + Standalone
 set(RESONANZ_FORMATS VST3 Standalone)
-if(APPLE)
-  list(APPEND RESONANZ_FORMATS AU)
-endif()
 
 juce_add_plugin(ResonanzPiano
   COMPANY_NAME "Resonanz Audio"

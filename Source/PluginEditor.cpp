@@ -9,8 +9,15 @@ constexpr uint32_t kBrass = 0xffd4a259;
 constexpr uint32_t kIvory = 0xfff2ece1;
 constexpr uint32_t kMuted = 0xff9e9589;
 constexpr int kStageY = 76;
-constexpr int kStageH = 220;
+constexpr int kStageH = 110; // compact stage so the window fits laptop screens
 constexpr int kShift = kStageH + 12; // everything below the stage moves down
+constexpr int kCellH = 84;                       // knob cell height
+constexpr int kPanelH = 32 + 3 * kCellH + 6;     // 3 knob rows per panel
+constexpr int kPedalY = 80 + kShift + kPanelH + 10;
+constexpr int kKeysY = kPedalY + 46;
+constexpr int kKeysH = 110;
+constexpr int kEditorW = 1100;
+constexpr int kEditorH = kKeysY + kKeysH + 12; // ~690 px: fits 1366x768 laptops
 
 struct StageImage { const char* data; int size; const char* caption; };
 
@@ -124,6 +131,30 @@ ResonanzAudioProcessorEditor::ResonanzAudioProcessorEditor(ResonanzAudioProcesso
     addAndMakeVisible(*l);
   }
   temperamentLabel.setText("Temperamento", juce::dontSendNotification);
+
+  // v3.0 pro features: transpose, polyphony, brilliance EQ, output limiter
+  setupChoice(transposeBox, "transpose", transposeAttachment);
+  setupChoice(polyphonyBox, "polyphony", polyphonyAttachment);
+  for (auto* l : {&transposeLabel, &polyphonyLabel, &brillianceLabel}) {
+    l->setColour(juce::Label::textColourId, juce::Colour(kMuted));
+    l->setFont(juce::Font(juce::FontOptions(12.0f)));
+    l->setJustificationType(juce::Justification::centredRight);
+    addAndMakeVisible(*l);
+  }
+  transposeLabel.setText("Transpor", juce::dontSendNotification);
+  polyphonyLabel.setText("Vozes", juce::dontSendNotification);
+  brillianceLabel.setText("Brilho", juce::dontSendNotification);
+  brillianceSlider.setSliderStyle(juce::Slider::LinearHorizontal);
+  brillianceSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 52, 20);
+  brillianceSlider.setTextValueSuffix(" dB");
+  brillianceSlider.setColour(juce::Slider::thumbColourId, juce::Colour(kBrass));
+  brillianceSlider.setColour(juce::Slider::trackColourId, juce::Colour(kBrass).withAlpha(0.5f));
+  addAndMakeVisible(brillianceSlider);
+  brillianceAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(processorRef.apvts, "brilliance", brillianceSlider);
+  limiterBtn.setColour(juce::ToggleButton::textColourId, juce::Colour(kMuted));
+  limiterBtn.setColour(juce::ToggleButton::tickColourId, juce::Colour(kBrass));
+  addAndMakeVisible(limiterBtn);
+  limiterAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(processorRef.apvts, "limiter", limiterBtn);
   rootLabel.setText("Tonica", juce::dontSendNotification);
 
   // MARTELO
@@ -166,10 +197,10 @@ ResonanzAudioProcessorEditor::ResonanzAudioProcessorEditor(ResonanzAudioProcesso
 
   keyboard.setAvailableRange(21, 108);
   keyboard.setLowestVisibleKey(36);
-  keyboard.setKeyWidth(22.0f);
+  keyboard.setKeyWidth(20.0f);
   addAndMakeVisible(keyboard);
 
-  setSize(1180, 660 + kShift);
+  setSize(kEditorW, kEditorH);
   startTimerHz(24);
 }
 
@@ -204,7 +235,7 @@ void ResonanzAudioProcessorEditor::timerCallback() {
   sustainLevel = processorRef.getSustainLevel();
   presetBox.setSelectedId(processorRef.getCurrentProgram() + 1, juce::dontSendNotification);
   repaint(getWidth() - 200, 0, 200, 64);
-  repaint(0, 440 + kShift, getWidth(), 50);
+  repaint(0, kPedalY - 6, getWidth(), 50);
   if (auto* inst = processorRef.apvts.getRawParameterValue("instrument")) {
     const int idx = static_cast<int>(std::lround(inst->load()));
     if (idx != currentInstrument) {
@@ -285,7 +316,7 @@ void ResonanzAudioProcessorEditor::paint(juce::Graphics& g) {
   }
 
   const char* titles[5] = {"MARTELO", "CORDAS", "TAMPO & MECANICA", "SALA & MICROFONE", "AFINACAO"};
-  const int pad = 16, gap = 12, topY = 80 + kShift, panelH = 350;
+  const int pad = 16, gap = 12, topY = 80 + kShift, panelH = kPanelH;
   const int colW = (getWidth() - pad * 2 - gap * 4) / 5;
   for (int i = 0; i < 5; ++i) {
     const int x = pad + i * (colW + gap);
@@ -314,7 +345,7 @@ void ResonanzAudioProcessorEditor::resized() {
 
   const int pad = 16, gap = 12, topY = 80 + kShift;
   const int colW = (getWidth() - pad * 2 - gap * 4) / 5;
-  const int cellH = 104;
+  const int cellH = kCellH;
 
   auto cell = [&](int colIdx, int i, int& kx, int& ky, int& cellW) {
     const int x = pad + colIdx * (colW + gap);
@@ -340,16 +371,26 @@ void ResonanzAudioProcessorEditor::resized() {
   // Temperament selectors fill the remaining tuning cells
   const int tx = pad + 4 * (colW + gap) + 12;
   const int ty = topY + 32 + 2 * cellH;
-  temperamentLabel.setBounds(tx, ty + 4, colW - 24, 16);
-  temperamentBox.setBounds(tx, ty + 20, colW - 24, 26);
-  rootLabel.setBounds(tx, ty + 50, colW - 24, 16);
-  rootBox.setBounds(tx, ty + 66, colW - 24, 26);
+  temperamentLabel.setBounds(tx, ty + 2, colW - 24, 16);
+  temperamentBox.setBounds(tx, ty + 18, colW - 24, 24);
+  rootLabel.setBounds(tx, ty + 44, colW - 24, 16);
+  rootBox.setBounds(tx, ty + 60, colW - 24, 24);
 
-  const int pedalY = 446 + kShift, pedalW = 170, pedalGap = 16;
+  const int pedalY = kPedalY, pedalW = 170, pedalGap = 16;
   const int startX = (getWidth() - (pedalW * 3 + pedalGap * 2)) / 2;
   unaCordaBtn.setBounds(startX, pedalY, pedalW, 30);
   sostenutoBtn.setBounds(startX + pedalW + pedalGap, pedalY, pedalW, 30);
   sustainBtn.setBounds(startX + (pedalW + pedalGap) * 2, pedalY, pedalW, 30);
 
-  keyboard.setBounds(16, 496 + kShift, getWidth() - 32, getHeight() - 510 - kShift);
+  // Pro controls on both sides of the pedals
+  transposeLabel.setBounds(16, pedalY + 4, 60, 22);
+  transposeBox.setBounds(80, pedalY + 2, 64, 26);
+  polyphonyLabel.setBounds(150, pedalY + 4, 50, 22);
+  polyphonyBox.setBounds(204, pedalY + 2, 60, 26);
+  const int rightX = startX + pedalW * 3 + pedalGap * 2 + 16;
+  brillianceLabel.setBounds(rightX, pedalY + 4, 40, 22);
+  brillianceSlider.setBounds(rightX + 42, pedalY + 2, 116, 26);
+  limiterBtn.setBounds(rightX + 160, pedalY + 2, getWidth() - rightX - 176, 26);
+
+  keyboard.setBounds(16, kKeysY, getWidth() - 32, getHeight() - kKeysY - 12);
 }

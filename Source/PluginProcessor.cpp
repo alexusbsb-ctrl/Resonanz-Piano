@@ -51,6 +51,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout ResonanzAudioProcessor::crea
   params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"temperamentRoot", 2}, "Temperament Root",
       juce::StringArray{"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"}, d.temperamentRoot));
 
+  // v3.0 - pro features
+  {
+    juce::StringArray semis;
+    for (int s = -12; s <= 12; ++s) semis.add((s > 0 ? "+" : "") + juce::String(s));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"transpose", 3}, "Transpose", semis, 12));
+  }
+  params.push_back(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"polyphony", 3}, "Polyphony",
+      juce::StringArray{"16", "32", "48", "64"}, 3));
+  params.push_back(std::make_unique<FloatParam>(juce::ParameterID{"brilliance", 3}, "Brilliance (dB)", Range(-12.0f, 12.0f, 0.1f), 0.0f));
+  params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"limiter", 3}, "Output Limiter", true));
+
   return {params.begin(), params.end()};
 }
 
@@ -86,6 +97,10 @@ resonanz::PianoParams ResonanzAudioProcessor::readParamsFromAPVTS() const {
   p.micDistance = getVal("micDistance");
   p.roomSize = getVal("roomSize");
   p.pitchBendRange = getVal("pitchBendRange");
+  p.transpose = static_cast<int>(std::lround(getVal("transpose"))) - 12;
+  p.polyphony = 16 * (static_cast<int>(std::lround(getVal("polyphony"))) + 1);
+  p.brilliance = getVal("brilliance");
+  p.limiter = getVal("limiter") >= 0.5 ? 1 : 0;
   return p;
 }
 
